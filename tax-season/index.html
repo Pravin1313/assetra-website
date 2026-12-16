@@ -727,7 +727,10 @@ requestAnimationFrame(bootNets);
   // patch chips so lead "need" chips feed leadStep
   window.__cbChips=chips;
   // auto-open on first visit this session
-  if(!ss('cbDismissed')){setTimeout(()=>{if(cb.hidden){hint.hidden=false;}},2500);setTimeout(()=>{if(cb.hidden&&!ss('cbDismissed'))open();},6000);}
+  /* the overnight globe scene plays first: the assistant waits until it has been scrolled past */
+  const inScene=()=>{const t=document.querySelector('.ovn--film .ovn-track');return !!t&&t.getBoundingClientRect().bottom>innerHeight;};
+  const whenClear=f=>{if(!inScene())return f();const h=()=>{if(!inScene()){removeEventListener('scroll',h);setTimeout(f,1200);}};addEventListener('scroll',h,{passive:true});};
+  if(!ss('cbDismissed')){setTimeout(()=>whenClear(()=>{if(cb.hidden){hint.hidden=false;}}),2500);setTimeout(()=>whenClear(()=>{if(cb.hidden&&!ss('cbDismissed'))open();}),6000);}
   else{badge.hidden=false;}
 })();
 
