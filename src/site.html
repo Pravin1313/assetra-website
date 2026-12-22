@@ -1131,11 +1131,6 @@ addEventListener('resize',()=>{clearTimeout(boot.t);boot.t=setTimeout(boot,120)}
 </section>
 </main>
 
-<!-- Netlify Forms: hidden static form so Netlify registers the chat-lead form at deploy -->
-<form name="chat-lead" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
-  <input type="text" name="bot-field"><input type="text" name="name"><input type="text" name="firm"><input type="email" name="email"><input type="text" name="need"><input type="text" name="page"><textarea name="transcript"></textarea>
-</form>
-
 <div class="cb-hint" id="cbHint" hidden>👋 Hi — need a hand scoping offshore support?</div>
 <button class="cb-launch" id="cbLaunch" aria-label="Chat with Assetra">
   <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
@@ -1236,6 +1231,23 @@ links.querySelectorAll('a').forEach(a=>a.classList.toggle('act',(a.getAttribute(
 burger.addEventListener('click',()=>{const o=links.classList.toggle('open');burger.setAttribute('aria-expanded',o);});
 requestAnimationFrame(bootNets);
 
+/* ---------- enquiries: a ready-written email, since the site has no form backend ---------- */
+function leadMail(subject,rows){
+  const text=rows.filter(r=>r[1]).map(r=>r[0]+': '+r[1]).join('\r\n');
+  return 'mailto:harsh'+'@'+'assetra365.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(text);
+}
+(function(){
+  const f=document.getElementById('lead');if(!f)return;
+  f.addEventListener('submit',e=>{
+    e.preventDefault();const v=n=>f.elements[n].value.trim();
+    const href=leadMail('Discovery call request — '+v('firm'),[['Name',v('name')],['Firm',v('firm')],['Email',v('email')],['Firm type',v('firm_type')],['First engagement',v('need')],['On the desk now',v('message')]]);
+    const note=f.querySelector('.fine');note.setAttribute('role','status');
+    note.innerHTML='Your email is written: press send in your email app and we reply within one business day. Nothing opened? <a href=""></a> or write to harsh'+'@'+'assetra365.com.';
+    const a=note.querySelector('a');a.href=href;a.textContent='Open it again';
+    location.href=href;
+  });
+})();
+
 /* ---------- sales assistant ---------- */
 (function(){
   const $=id=>document.getElementById(id);
@@ -1302,12 +1314,14 @@ requestAnimationFrame(bootNets);
     else if(step==='need'){lead.need=v;step=null;submitLead();}
   }
   function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  /* There is no form backend: Cloudflare Pages answers a POST with 405 (the old Netlify form went with the move).
+     So the assistant opens a ready-written email, and says plainly that it still has to be sent. */
   function submitLead(){
-    const data={'form-name':'chat-lead',name:lead.name,firm:lead.firm,email:lead.email,need:lead.need,page:location.href,transcript:transcript.join('\n')};
-    const bodyStr=Object.keys(data).map(k=>encodeURIComponent(k)+'='+encodeURIComponent(data[k])).join('&');
-    const t=typing();
-    fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:bodyStr}).then(r=>{if(!r.ok)throw 0;t.remove();add(`Done, ${esc(lead.name.split(' ')[0])} — you're booked in. Harsh from our team will email <b>${esc(lead.email)}</b> within one business day to fix a time.<br><br>In a hurry? Call <a href='tel:+18624237028'>+1 (862) 423 7028</a>.`,'bot');chips([['💬 Ask another question','__more']]);})
-    .catch(()=>{t.remove();const subj=encodeURIComponent('Discovery call request — '+lead.firm),bd=encodeURIComponent(`Name: ${lead.name}\nFirm: ${lead.firm}\nEmail: ${lead.email}\nFirst engagement: ${lead.need}`);add(`Thanks ${esc(lead.name.split(' ')[0])}. I couldn't reach our booking system from this page, so please <a href="mailto:harsh@assetra365.com?subject=${subj}&body=${bd}">click here to send your details by email</a> — it's pre-filled.`,'bot');});
+    const first=esc(lead.name.split(' ')[0]);
+    const href=leadMail('Discovery call request — '+lead.firm,[['Name',lead.name],['Firm',lead.firm],['Email',lead.email],['First engagement',lead.need]]);
+    add(`Thanks ${first}. Your email to Harsh is written and should be open now. <b>Press send</b> and we'll reply within one business day.<br><br><a href="${esc(href)}">Open the email again</a>, or write to <b>harsh@assetra365.com</b> or call <a href='tel:+18624237028'>+1 (862) 423 7028</a>.`,'bot');
+    chips([['💬 Ask another question','__more']]);
+    location.href=href;
   }
   function onText(v){
     v=v.trim();if(!v)return;add(esc(v),'me');
