@@ -17,7 +17,7 @@ Graph tags and structured data (the firm as an Organization on the home page, a 
 on every page, the FAQ as an FAQPage read back from the rendered questions), and only its own
 content - the other pages are not hidden inside it.
 
-The design, the styles, the network animations and the assistant are untouched: every
+The design, the styles, the scenes and the assistant are untouched: every
 generated page is the source document minus the other pages' `<main>` blocks, with the
 hash links rewritten to paths. Old `#/x` links still arrive on the home page and are
 sent on to `/x` by a few lines of script, so nothing bookmarked or shared breaks.
@@ -171,7 +171,10 @@ def head_block(key: str) -> str:
         f'<meta property="og:title" content="{e(title)}">\n'
         f'<meta property="og:description" content="{e(description)}">\n'
         f'<meta property="og:url" content="{url_of(key)}">\n'
-        f'<meta name="twitter:card" content="summary">\n'
+        f'<meta property="og:image" content="{SITE}/assets/stills/share.jpg">\n'
+        f'<meta property="og:image:width" content="1200">\n'
+        f'<meta property="og:image:height" content="630">\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n'
         f"{ld}"
     )
 

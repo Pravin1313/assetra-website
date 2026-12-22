@@ -1,0 +1,45 @@
+<canvas id=c width=2048 height=2200></canvas><script>
+// opening: 5.2 m wide, 5.6 m tall; 1 px = 2.5391 mm. White = stone, black = air.
+const W=2048,H=2200,c=document.getElementById('c'),x=c.getContext('2d',{willReadFrequently:true});
+let s=7;const R=()=>{s=(s*16807)%2147483647;return s/2147483647};
+const cx=W/2,rad=W/2,spring=rad; // lunette occupies y 0..1024
+const inside=(X,Y,m=0)=>Y<spring?Math.hypot(X-cx,Y-spring)<rad-m:(X>m&&X<W-m&&Y<H-m);
+x.fillStyle='#fff';x.fillRect(0,0,W,H);
+x.fillStyle='#000';const F=46;x.beginPath();x.arc(cx,spring,rad-F,Math.PI,0);x.lineTo(W-F,spring-24);x.lineTo(F,spring-24);x.fill();
+x.strokeStyle='#fff';x.fillStyle='#fff';x.lineCap='round';x.lineJoin='round';
+// tapered stroke along a point list
+function limb(p,w0,w1){for(let i=1;i<p.length;i++){const t=i/p.length;x.lineWidth=w0+(w1-w0)*t;x.beginPath();x.moveTo(...p[i-1]);x.lineTo(...p[i]);x.stroke()}}
+function leaf(X,Y,a,l){x.save();x.translate(X,Y);x.rotate(a);x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(l*.45,-l*.36,l,0);x.quadraticCurveTo(l*.45,l*.36,0,0);x.fill();x.restore()}
+function curl(X,Y,a,len,turn,w0,w1,depth){const p=[[X,Y]];let k=0;const n=90,st=len/n;for(let i=0;i<n;i++){const t=i/n;k=turn*(.25+3.4*t*t*t);a+=k/n*3.2;X+=Math.cos(a)*st;Y+=Math.sin(a)*st;if(!inside(X,Y,F+4)||Y>spring-34)break;p.push([X,Y]);
+  if(depth>0&&i>14&&i<76&&i%(depth>1?14:26)===0){const sd=(i/(depth>1?14:26))%2?1:-1;curl(X,Y,a+sd*(.75+R()*.3),len*(.34+R()*.1)*(1-t*.3),sd*(1.5+R()*.5),w0*.5,7,depth-1)}
+  if(i>10&&i%(depth>1?7:13)===0&&t<.9){leaf(X,Y,a+(i%2?1:-1)*(.9+R()*.3),30+R()*10)}}
+  limb(p,w0,w1);const e=p[p.length-1];x.beginPath();x.arc(e[0],e[1],w1*1.5+4,0,7);x.fill();}
+function half(){ // trunk + main boughs on one side; mirrored after
+  const tr=[];for(let i=0;i<=60;i++){const t=i/60;tr.push([cx+Math.sin(t*5)*9*(1-t),spring-10-t*(rad*.80)])}limb(tr,62,20);
+  const B=[[.06,-.16,1000,.30],[.24,-.40,1000,-.34],[.42,-.62,900,.42],[.60,-.80,760,-.5],[.78,-.95,560,.7]];
+  for(const[t,a,l,k]of B)curl(cx+4,spring-10-t*rad*.80,a,l,k,32-12*t,9,2);
+}
+half();
+// crown
+for(let i=-4;i<=4;i++)leaf(cx,spring-10-rad*.80,-Math.PI/2+i*.33,80-Math.abs(i)*6);
+{const im=x.getImageData(cx,0,cx,spring);const d=im.data,w=cx;x.fillStyle='#fff';const o=x.createImageData(w,spring);for(let y=0;y<spring;y++)for(let i=0;i<w;i++){const a=(y*w+i)*4,b=(y*w+(w-1-i))*4;for(let k=0;k<4;k++)o.data[b+k]=d[a+k]}x.putImageData(o,0,0)}
+// fill the big voids with sprigs so light holes stay hand-sized: greedy largest-empty-circle on a coarse grid
+{const g=4,gw=W/g|0,gh=spring/g|0;
+ for(let it=0;it<260;it++){const d=x.getImageData(0,0,W,spring).data;if(it===0||it%20===0){var occ=null}
+  const D=new Float32Array(gw*gh);for(let j=0;j<gh;j++)for(let i=0;i<gw;i++)D[j*gw+i]=d[((j*g)*W+i*g)*4]>128?0:1e3;
+  for(let j=1;j<gh;j++)for(let i=1;i<gw-1;i++){const o=j*gw+i;D[o]=Math.min(D[o],D[o-1]+1,D[o-gw]+1,D[o-gw-1]+1.41,D[o-gw+1]+1.41)}
+  for(let j=gh-2;j>=0;j--)for(let i=gw-2;i>0;i--){const o=j*gw+i;D[o]=Math.min(D[o],D[o+1]+1,D[o+gw]+1,D[o+gw+1]+1.41,D[o+gw-1]+1.41)}
+  // take many well separated maxima per pass
+  const c=[];for(let j=2;j<gh-2;j++)for(let i=2;i<=gw/2;i++){const v=D[j*gw+i];if(v*g>30&&v>=D[j*gw+i-1]&&v>=D[j*gw+i+1]&&v>=D[(j-1)*gw+i]&&v>=D[(j+1)*gw+i])c.push([v*g,i*g,j*g])}
+  c.sort((a,b)=>b[0]-a[0]);const put=[];for(const[r,X,Y]of c){if(put.some(p=>Math.hypot(p[1]-X,p[2]-Y)<p[0]+r))continue;put.push([r,X,Y]);if(put.length>60)break}
+  if(!put.length)break;
+  for(const[r,X,Y]of put){const n=r>60?7:5,a0=R()*6;for(const m of[0,1]){const XX=m?W-X:X;for(let k=0;k<n;k++){const a=(m?Math.PI-1:1)*0+a0+k*6.283/n;const aa=m?Math.PI-a:a;leaf(XX,Y,aa,r*.62);x.lineWidth=8;x.beginPath();x.moveTo(XX,Y);x.lineTo(XX+Math.cos(aa)*r*1.12,Y+Math.sin(aa)*r*1.12);x.stroke()}x.beginPath();x.arc(XX,Y,r*.2+5,0,7);x.fill()}}
+  if(it>5)break}}
+// lower band: 5 x 3 framed panels of star lattice
+{const y0=spring+30,nx=5,ny=3,gx=26,pw=(W-2*F-(nx-1)*gx)/nx,ph=(H-F-y0-(ny-1)*gx)/ny;
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const X=F+i*(pw+gx),Y=y0+j*(ph+gx);x.save();x.beginPath();x.rect(X,Y,pw,ph);x.clip();x.fillStyle='#000';x.fillRect(X,Y,pw,ph);x.strokeStyle='#fff';x.lineWidth=13;
+  const kind=(i+j)%2,q=pw/4,mx=X+pw/2,my=Y+ph/2;
+  if(kind===0){for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){const X0=mx+a*q,Y0=my+b*q;x.save();x.translate(X0,Y0);const r=q*.5;for(const w of[0,Math.PI/4]){x.save();x.rotate(w);x.strokeRect(-r*.76,-r*.76,r*1.52,r*1.52);x.restore()}x.restore();x.beginPath();x.moveTo(X0+r,Y0);x.lineTo(X0+q-r,Y0);x.stroke()}}
+  else{const h=q*.62;for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){const X0=mx+a*h*1.5,Y0=my+(b+(a&1)/2)*h*1.732;x.beginPath();for(let k=0;k<=6;k++)x.lineTo(X0+Math.cos(k*Math.PI/3)*h,Y0+Math.sin(k*Math.PI/3)*h);x.stroke();x.beginPath();for(let k=0;k<3;k++){x.moveTo(X0-Math.cos(k*Math.PI/3+.5236)*h*.87,Y0-Math.sin(k*Math.PI/3+.5236)*h*.87);x.lineTo(X0+Math.cos(k*Math.PI/3+.5236)*h*.87,Y0+Math.sin(k*Math.PI/3+.5236)*h*.87)}x.lineWidth=8;x.stroke();x.lineWidth=13}}
+  x.restore()}}
+</script>
